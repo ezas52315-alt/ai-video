@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Интерактивті бейне-тест</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: white; }
+        .glass { background: rgba(30, 41, 59, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+        .video-container { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 1rem; }
+        .video-container iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; }
+        .answer-btn { transition: all 0.2s; }
+        .answer-btn:hover { transform: translateY(-2px); }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-blue-400 mb-2">Интерактивті білім платформасы</h1>
+            <p class="text-slate-400">Видеоны тамашалаңыз және маңызды тұстарда сұрақтарға жауап беріңіз.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Видео аймағы -->
+            <div class="lg:col-span-3 relative">
+                <div class="video-container shadow-2xl" id="player-wrapper">
+                    <div id="player"></div>
+                </div>
+
+                <!-- Сұрақтар Overlay -->
+                <div id="quiz-overlay" class="hidden absolute inset-0 glass flex items-center justify-center p-6 z-50 rounded-xl">
+                    <div class="w-full max-w-xl">
+                        <div id="question-box" class="space-y-6">
+                            <h2 id="question-text" class="text-xl font-bold text-white mb-4">Сұрақ жүктелуде...</h2>
+                            <div id="options-grid" class="grid grid-cols-1 gap-3">
+                                <!-- Жауаптар осында шығады -->
+                            </div>
+                        </div>
+                        <div id="feedback" class="hidden mt-6 p-4 rounded-lg text-center font-bold"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Статистика -->
+            <div class="lg:col-span-1 space-y-4">
+                <div class="glass p-6 rounded-xl">
+                    <h3 class="text-lg font-semibold mb-4 border-b border-slate-700 pb-2">Нәтижелер</h3>
+                    <div class="flex justify-between items-center mb-2">
+                        <span>Сұрақ:</span>
+                        <span id="current-q-num" class="font-bold">0 / 15</span>
+                    </div>
+                    <div class="flex justify-between items-center mb-4">
+                        <span>Ұпай:</span>
+                        <span id="score" class="text-green-400 font-bold text-xl">0</span>
+                    </div>
+                    <div class="w-full bg-slate-700 rounded-full h-2">
+                        <div id="progress-bar" class="bg-blue-500 h-2 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="glass p-4 rounded-xl text-sm text-slate-400">
+                    <p>💡 <b>Ескерту:</b> Сұраққа жауап бермейінше видео тоқтап тұрады. Жауаптардың ұзындығы бірдей, мұқият оқыңыз.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Финалдық модаль -->
+    <div id="final-modal" class="hidden fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4">
+        <div class="glass p-10 rounded-2xl max-w-md text-center">
+            <h2 class="text-4xl font-bold mb-4">Тест аяқталды!</h2>
+            <p class="text-xl mb-6">Сіздің қорытынды ұпайыңыз: <span id="final-score" class="text-blue-400 font-bold">0</span> / 15</p>
+            <button onclick="location.reload()" class="bg-blue-600 hover:bg-blue-700 px-8 py-3 rounded-full font-bold transition">Қайта бастау</button>
+        </div>
+    </div>
+
+    <script>
+        // YouTube API жүктеу
+        var tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        var firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        let player;
+        let score = 0;
+        let currentQuizIndex = 0;
+        let isQuizShowing = false;
+
+        // Сұрақтар базасы (15 сұрақ)
+        // Таймкодтар секундпен берілген
+        const quizData = [
+            { time: 10, q: "Кванттық физиканың негізгі объектісі не болып табылады?", options: ["Микроскопиялық бөлшектер әлемі", "Макроскопиялық денелер қозғалысы", "Галактикалық нысандар жүйесі", "Биологиялық жасушалар құрылымы"], correct: 0 },
+            { time: 25, q: "Шредингер мысығы эксперименті нені сипаттайды?", options: ["Кванттық суперпозиция күйін көрсету", "Классикалық механика заңын дәлелдеу", "Статикалық электр қуатын анықтау", "Оптикалық линзалардың әсерін өлшеу"], correct: 0 },
+            { time: 45, q: "Бөлшектің бір уақытта екі жерде болуы қалай аталады?", options: ["Кванттық суперпозициялық құбылыс", "Диффузиялық молекулалық қозғалыс", "Гравитациялық өрістік тартылыс", "Термодинамикалық тепе-теңдік күй"], correct: 0 },
+            { time: 60, q: "Кванттық компьютердің ең кіші өлшем бірлігі қандай?", options: ["Кубит деп аталатын арнайы бірлік", "Бит деп аталатын стандартты бірлік", "Фотон деп аталатын жарық түйіні", "Атом деп аталатын бөлшек негізі"], correct: 0 },
+            { time: 80, q: "Кванттық шиеленісу (entanglement) дегеніміз не?", options: ["Бөлшектердің өзара байланыс күйі", "Энергияның жылуға айналу үдерісі", "Жарықтың призмадан өту құбылысы", "Дыбыс толқындарының таралу жолы"], correct: 0 },
+            { time: 100, q: "Вернер Гейзенберг қандай принципті ұсынған?", options: ["Анықталмағандық заңдылық принципі", "Энергияның сақталу негізгі заңы", "Жарық жылдамдығының тұрақтылығы", "Дүниежүзілік тартылыс заңдылығы"], correct: 0 },
+            { time: 120, q: "Кванттық туннельдеу құбылысы қайда байқалады?", options: ["Бөлшектің кедергіден өтіп кетуі", "Сұйықтықтың ыдысқа толу процесі", "Планетаның өз осінен айналуы", "Металдың магнитке тартылу сәті"], correct: 0 },
+            { time: 150, q: "Фотоэффект құбылысын түсіндіргені үшін кім Нобель алды?", options: ["Альберт Эйнштейн есімді ғалым", "Нильс Бор есімді даңқты физик", "Макс Планк есімді ұлы зерттеуші", "Исаак Ньютон есімді классик адам"], correct: 0 },
+            { time: 180, q: "Кванттық телепортация кезінде не беріледі?", options: ["Бөлшек туралы ақпараттық күйлер", "Материяның өзіндік физикалық салмағы", "Электр тогының белгілі бір қуаты", "Жарық сәулесінің көрінетін түстері"], correct: 0 },
+            { time: 210, q: "Планк тұрақтысы ненің арақатынасын анықтайды?", options: ["Энергия мен жиілік арасындағы байланыс", "Масса мен жылдамдық арасындағы қатынас", "Уақыт пен кеңістік арасындағы үйлесім", "Күш пен үдеу арасындағы заңды тәуелдік"], correct: 0 },
+            { time: 240, q: "Кванттық дискреттілік дегеніміз не?", options: ["Энергияның үлеспен шығу қасиеті", "Заттың шексіз бөліну мүмкіндігі", "Кеңістіктің біртекті болу сипаты", "Толқынның үздіксіз таралу заңы"], correct: 0 },
+            { time: 270, q: "Стандартты модель нені сипаттайды?", options: ["Элементар бөлшектердің өзара әсері", "Жұлдыздардың эволюциялық даму жолы", "Химиялық элементтердің периодтық кестесі", "Ауа райының циклдтік өзгеру процесі"], correct: 0 },
+            { time: 300, q: "Кванттық электродинамиканың негізін кім қалады?", options: ["Ричард Фейнман атты физик ғалым", "Стивен Хокинг атты астрофизик адам", "Мария Кюри атты зерттеуші әйел", "Никола Тесла атты өнертапқыш тұлға"], correct: 0 },
+            { time: 330, q: "Кванттық биология нені зерттейді?", options: ["Тірі ағзадағы кванттық әсерлерді", "Өсімдіктердің жасушалық құрылымын", "Жануарлардың мінез-құлық дағдысын", "Микробтардың көбею жылдамдығын"], correct: 0 },
+            { time: 360, q: "Бозе-Эйнштейн конденсаты дегеніміз не?", options: ["Заттың өте суық температурадағы күйі", "Газдың жоғары қысымдағы тығыздығы", "Металдың балқу нүктесіндегі пішіні", "Сұйықтықтың буға айналу сәттегі күйі"], correct: 0 }
+        ];
+
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('player', {
+                videoId: 'hETDztVX9ko',
+                playerVars: {
+                    'autoplay': 0,
+                    'controls': 1,
+                    'rel': 0,
+                    'modestbranding': 1
+                },
+                events: {
+                    'onStateChange': onPlayerStateChange
+                }
+            });
+        }
+
+        function onPlayerStateChange(event) {
+            if (event.data == YT.PlayerState.PLAYING) {
+                startTimeTracker();
+            }
+        }
+
+        function startTimeTracker() {
+            const checkTime = setInterval(() => {
+                if (isQuizShowing) return;
+
+                const currentTime = Math.floor(player.getCurrentTime());
+                const quiz = quizData[currentQuizIndex];
+
+                if (quiz && currentTime >= quiz.time) {
+                    showQuiz(quiz);
+                    isQuizShowing = true;
+                    player.pauseVideo();
+                    clearInterval(checkTime);
+                }
+            }, 500);
+        }
+
+        function showQuiz(quiz) {
+            const overlay = document.getElementById('quiz-overlay');
+            const qText = document.getElementById('question-text');
+            const optionsGrid = document.getElementById('options-grid');
+            const qNumDisplay = document.getElementById('current-q-num');
+            
+            overlay.classList.remove('hidden');
+            qText.innerText = quiz.q;
+            optionsGrid.innerHTML = '';
+            qNumDisplay.innerText = `${currentQuizIndex + 1} / 15`;
+
+            quiz.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = "answer-btn w-full text-left p-4 rounded-lg border border-slate-600 hover:bg-blue-600/30 hover:border-blue-500 transition";
+                btn.innerText = opt;
+                btn.onclick = () => handleAnswer(index, quiz.correct);
+                optionsGrid.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(selectedIndex, correctIndex) {
+            const feedback = document.getElementById('feedback');
+            const btns = document.querySelectorAll('.answer-btn');
+            
+            feedback.classList.remove('hidden');
+            
+            if (selectedIndex === correctIndex) {
+                score++;
+                feedback.innerText = "✅ ДҰРЫС! Керемет жауап.";
+                feedback.className = "mt-6 p-4 rounded-lg text-center font-bold bg-green-500/20 text-green-400";
+                document.getElementById('score').innerText = score;
+            } else {
+                feedback.innerText = `❌ ҚАТЕ. Дұрыс жауап: ${quizData[currentQuizIndex].options[correctIndex]}`;
+                feedback.className = "mt-6 p-4 rounded-lg text-center font-bold bg-red-500/20 text-red-400";
+            }
+
+            // Прогресс бар жаңарту
+            const progress = ((currentQuizIndex + 1) / 15) * 100;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+
+            // Батырмаларды өшіру
+            btns.forEach(b => b.disabled = true);
+
+            setTimeout(() => {
+                document.getElementById('quiz-overlay').classList.add('hidden');
+                feedback.classList.add('hidden');
+                isQuizShowing = false;
+                currentQuizIndex++;
+
+                if (currentQuizIndex >= quizData.length) {
+                    showFinalResult();
+                } else {
+                    player.playVideo();
+                }
+            }, 3000);
+        }
+
+        function showFinalResult() {
+            player.stopVideo();
+            document.getElementById('final-modal').classList.remove('hidden');
+            document.getElementById('final-score').innerText = score;
+        }
+    </script>
+</body>
+</html>
